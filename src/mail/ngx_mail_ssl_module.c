@@ -8,6 +8,7 @@
 #include <ngx_config.h>
 #include <ngx_core.h>
 #include <ngx_mail.h>
+#include <ngx_auto_reload_module.h>
 
 
 #define NGX_DEFAULT_CIPHERS     "HIGH:!aNULL:!MD5"
@@ -540,6 +541,29 @@ ngx_mail_ssl_merge_conf(ngx_conf_t *cf, void *parent, void *child)
 
     if (ngx_ssl_conf_commands(cf, &conf->ssl, conf->conf_commands) != NGX_OK) {
         return NGX_CONF_ERROR;
+    }
+
+    /* Register SSL certificate / truststore files for hot-reload watching */
+
+    if (conf->certificates) {
+        ngx_str_t  *cert = conf->certificates->elts;
+        ngx_uint_t  c;
+
+        for (c = 0; c < conf->certificates->nelts; c++) {
+            (void) ngx_auto_reload_add_file(cf->cycle, &cert[c]);
+        }
+    }
+
+    if (conf->client_certificate.len) {
+        (void) ngx_auto_reload_add_file(cf->cycle, &conf->client_certificate);
+    }
+
+    if (conf->trusted_certificate.len) {
+        (void) ngx_auto_reload_add_file(cf->cycle, &conf->trusted_certificate);
+    }
+
+    if (conf->crl.len) {
+        (void) ngx_auto_reload_add_file(cf->cycle, &conf->crl);
     }
 
     return NGX_CONF_OK;

@@ -8,6 +8,7 @@
 #include <ngx_config.h>
 #include <ngx_core.h>
 #include <ngx_stream.h>
+#include <ngx_auto_reload_module.h>
 
 
 typedef ngx_int_t (*ngx_ssl_variable_handler_pt)(ngx_connection_t *c,
@@ -1780,6 +1781,41 @@ ngx_stream_ssl_init(ngx_conf_t *cf)
                               cscf->file_name, cscf->line);
                 return NGX_ERROR;
             }
+        }
+    }
+
+    /* Register SSL certificate / truststore files for hot-reload watching */
+
+    cscfp = cmcf->servers.elts;
+    for (s = 0; s < cmcf->servers.nelts; s++) {
+
+        sscf = cscfp[s]->ctx->srv_conf[ngx_stream_ssl_module.ctx_index];
+
+        if (sscf->ssl.ctx == NULL) {
+            continue;
+        }
+
+        if (sscf->certificates) {
+            ngx_str_t  *cert = sscf->certificates->elts;
+            ngx_uint_t  c;
+
+            for (c = 0; c < sscf->certificates->nelts; c++) {
+                (void) ngx_auto_reload_add_file(cf->cycle, &cert[c]);
+            }
+        }
+
+        if (sscf->client_certificate.len) {
+            (void) ngx_auto_reload_add_file(cf->cycle,
+                                            &sscf->client_certificate);
+        }
+
+        if (sscf->trusted_certificate.len) {
+            (void) ngx_auto_reload_add_file(cf->cycle,
+                                            &sscf->trusted_certificate);
+        }
+
+        if (sscf->crl.len) {
+            (void) ngx_auto_reload_add_file(cf->cycle, &sscf->crl);
         }
     }
 
